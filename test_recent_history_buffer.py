@@ -17,6 +17,7 @@ class MinimumTests(unittest.TestCase):
         history = RecentHistoryBuffer(length=3)
         for index, value in enumerate([-2.0, 4.0, 6.0]):
             history[index] = value
+        self.assertEqual(history.min(), -2.0)
 
         history[3] = 8.0
 
@@ -36,7 +37,6 @@ class MinimumTests(unittest.TestCase):
         history[0] = 4.0
 
         self.assertTrue(np.isnan(history.min()))
-
 
     def test_single_slot_minimum_is_latest_write(self):
         history = RecentHistoryBuffer(length=1)
