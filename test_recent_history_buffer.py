@@ -52,6 +52,7 @@ class MinimumTests(unittest.TestCase):
 
     def test_minimum_of_zero_capacity_buffer_raises(self):
         # I tested min() separately from construction because the empty buffer is accepted.
+        # For production, I'd reject zero capacity when creating the buffer.
         history = RecentHistoryBuffer(length=0)
 
         with self.assertRaises(ValueError):
@@ -59,6 +60,7 @@ class MinimumTests(unittest.TestCase):
 
     def test_nan_written_to_full_buffer_propagates(self):
         # I filled both slots first because this isolates a recorded NaN from startup fill.
+        # For a production alert, I'd decide what to do when a reading is missing.
         history = RecentHistoryBuffer(length=2)
         history[0] = 1.0
         history[1] = 2.0

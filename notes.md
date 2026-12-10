@@ -31,3 +31,9 @@ I would request changes before merging. Fixed-capacity NumPy storage and modulo 
 - **Define thread ownership.** The example has a producer and a reader. Updating the latest index before assigning the value can expose incomplete state, and reductions or slices can race with writes. If cross-thread use is supported, synchronize the write and snapshot operations. Otherwise document the need for external synchronization.
 
 The overwrite test starts with a minimum of −2. After writing 8 into the same slot, the minimum must rise to 4. That checks that the old minimum is evicted and that the reduction still includes the other retained slots. The ordinary, overwrite and single-slot tests protect the behaviour a recent-history buffer should preserve. The startup NaN, recorded NaN, zero-capacity and default integer-fill tests document current behaviour so those expectations can change deliberately once the API contract is agreed.
+
+## What I'd change in production
+
+I'd reject zero capacity when creating the buffer so a configuration error fails at startup. I'd give the alert an explicit state for missing readings so a NaN can't silently suppress a warning. If a producer and an alert reader share the buffer, I'd have the reader take a consistent snapshot before calculating a minimum or mean.
+
+For the histogram, I'd log the source file and row number for any rejected values if the import is allowed to continue. When comparing runs, I'd use the same bin edges so each bar covers the same mass range.

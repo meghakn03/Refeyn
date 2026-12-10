@@ -23,6 +23,7 @@ def _read_masses(csv_path: str | Path) -> list[float]:
                 continue
             # I chose to report invalid values with a line number because silently
             # skipping them could hide a problem in the export.
+            # In production, I'd log rejected rows if imports were allowed to continue.
             try:
                 mass = float(raw_mass)
             except ValueError as error:
@@ -45,6 +46,7 @@ def plot_mass_histogram(
     """Plot counts per mass bin and return the axes for saving or annotation."""
     # I chose 25 kDa by default because 50 kDa bins obscure the dip between
     # the two low-mass peaks in the supplied sample.
+    # If I compared several runs, I'd use the same bin edges for all of them.
     if not math.isfinite(bin_width_kda) or bin_width_kda <= 0:
         raise ValueError("Bin width must be finite and positive.")
     return _draw_mass_histogram(_read_masses(csv_path), bin_width_kda, ax)
