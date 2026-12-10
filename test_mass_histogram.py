@@ -35,6 +35,20 @@ class MassHistogramTests(unittest.TestCase):
         bins = [(bar.get_x(), bar.get_height()) for bar in axes.patches]
         self.assertEqual(bins, [(-10, 1), (0, 2)])
 
+    def test_decimal_rounding_does_not_drop_lowest_mass(self):
+        self.csv_path.write_text("masses_kDa\n0.35\n", encoding="utf-8")
+
+        axes = plot_mass_histogram(self.csv_path, bin_width_kda=0.01, ax=self.axes)
+
+        self.assertEqual(sum(bar.get_height() for bar in axes.patches), 1)
+
+    def test_duplicate_mass_columns_are_rejected(self):
+        self.csv_path.write_text("masses_kDa,masses_kDa\n42,900\n", encoding="utf-8")
+
+        with self.assertRaisesRegex(ValueError, "only one masses_kDa column"):
+            plot_mass_histogram(self.csv_path, ax=self.axes)
+        self.assertEqual(len(self.axes.patches), 0)
+
     def test_excessive_bin_count_is_rejected(self):
         self.csv_path.write_text("masses_kDa\n0\n10000\n", encoding="utf-8")
 

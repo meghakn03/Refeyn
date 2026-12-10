@@ -18,8 +18,11 @@ def _read_masses(csv_path: str | Path) -> list[float]:
     # I chose utf-8-sig because it also accepts exports with a UTF-8 byte-order mark.
     with open(csv_path, newline="", encoding="utf-8-sig") as source:
         reader = csv.DictReader(source)
-        if "masses_kDa" not in (reader.fieldnames or []):
+        mass_column_count = (reader.fieldnames or []).count("masses_kDa")
+        if mass_column_count == 0:
             raise ValueError("The CSV must contain a masses_kDa column.")
+        if mass_column_count > 1:
+            raise ValueError("The CSV must contain only one masses_kDa column.")
         for row in reader:
             raw_mass = (row["masses_kDa"] or "").strip()
             # I chose to skip blanks because those rows contain no fitted mass.
@@ -62,13 +65,20 @@ def _draw_mass_histogram(
     bin_width_kda = float(bin_width_kda)
     # I chose to align bins at zero because it keeps negative and non-negative
     # fitted masses in separate bins without removing either from the plot.
-    scaled_min = min(masses) / bin_width_kda
-    scaled_max = max(masses) / bin_width_kda
+    min_mass = min(masses)
+    max_mass = max(masses)
+    scaled_min = min_mass / bin_width_kda
+    scaled_max = max_mass / bin_width_kda
     if not math.isfinite(scaled_min) or not math.isfinite(scaled_max):
         raise ValueError("Masses are too large for the requested bin width.")
 
     first = math.floor(scaled_min)
     last = math.floor(scaled_max) + 1
+    # Division and multiplication can round in different directions at a bin edge.
+    if first * bin_width_kda > min_mass:
+        first -= 1
+    if last * bin_width_kda < max_mass:
+        last += 1
     if last - first > MAX_HISTOGRAM_BINS:
         raise ValueError(
             f"The histogram would exceed {MAX_HISTOGRAM_BINS:,} bins. "
@@ -81,6 +91,8 @@ def _draw_mass_histogram(
         for left, right in zip(edges, edges[1:])
     ):
         raise ValueError("The requested bin width cannot produce distinct finite edges.")
+    if edges[0] > min_mass or edges[-1] < max_mass:
+        raise ValueError("The requested bin edges do not cover the full mass range.")
 
     if ax is None:
         _, ax = plt.subplots(figsize=(10, 5), layout="constrained")
