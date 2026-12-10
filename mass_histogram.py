@@ -9,13 +9,7 @@ import matplotlib.pyplot as plt
 from matplotlib.axes import Axes
 
 
-def plot_mass_histogram(
-    csv_path: str | Path, *, bin_width_kda: float = 25, ax: Axes | None = None
-) -> Axes:
-    """Plot counts per mass bin and return the axes for saving or annotation."""
-    if not math.isfinite(bin_width_kda) or bin_width_kda <= 0:
-        raise ValueError("Bin width must be finite and positive.")
-
+def _read_masses(csv_path: str | Path) -> list[float]:
     masses = []
     with open(csv_path, newline="", encoding="utf-8-sig") as source:
         reader = csv.DictReader(source)
@@ -35,7 +29,24 @@ def plot_mass_histogram(
 
     if not masses:
         raise ValueError("The CSV contains no particle masses.")
+    return masses
 
+
+def plot_mass_histogram(
+    csv_path: str | Path,
+    *,
+    bin_width_kda: float = 25,
+    ax: Axes | None = None,
+) -> Axes:
+    """Plot counts per mass bin and return the axes for saving or annotation."""
+    if not math.isfinite(bin_width_kda) or bin_width_kda <= 0:
+        raise ValueError("Bin width must be finite and positive.")
+    return _draw_mass_histogram(_read_masses(csv_path), bin_width_kda, ax)
+
+
+def _draw_mass_histogram(
+    masses: list[float], bin_width_kda: float, ax: Axes | None
+) -> Axes:
     # Align the edges to multiples of the bin width so zero is a bin boundary.
     first = math.floor(min(masses) / bin_width_kda)
     last = math.floor(max(masses) / bin_width_kda) + 1
@@ -56,9 +67,29 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("csv_path", type=Path)
     parser.add_argument("--output", type=Path, help="Save the plot to this file.")
+    parser.add_argument(
+        "--detail",
+        nargs=2,
+        type=float,
+        metavar=("LOW", "HIGH"),
+        help="Add a detail panel for this mass range in kDa.",
+    )
     args = parser.parse_args()
-    axes = plot_mass_histogram(args.csv_path)
+    if args.detail:
+        low, high = args.detail
+        if not (math.isfinite(low) and math.isfinite(high) and low < high):
+            parser.error("--detail requires finite bounds in increasing order")
+        figure, (overview, detail) = plt.subplots(
+            2, 1, sharey=True, figsize=(9, 7), layout="constrained"
+        )
+        masses = _read_masses(args.csv_path)
+        _draw_mass_histogram(masses, 25, overview)
+        # Plot the same bins and limit only the visible range.
+        _draw_mass_histogram(masses, 25, detail)
+        detail.set(title=f"Detail from {low:g} to {high:g} kDa", xlim=(low, high))
+    else:
+        figure = plot_mass_histogram(args.csv_path).figure
     if args.output:
-        axes.figure.savefig(args.output, dpi=150)
+        figure.savefig(args.output, dpi=150)
     else:
         plt.show()
