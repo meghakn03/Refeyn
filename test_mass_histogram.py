@@ -35,6 +35,25 @@ class MassHistogramTests(unittest.TestCase):
         bins = [(bar.get_x(), bar.get_height()) for bar in axes.patches]
         self.assertEqual(bins, [(-10, 1), (0, 2)])
 
+    def test_excessive_bin_count_is_rejected(self):
+        self.csv_path.write_text("masses_kDa\n0\n10000\n", encoding="utf-8")
+
+        with self.assertRaisesRegex(ValueError, "exceed 10,000 bins"):
+            plot_mass_histogram(self.csv_path, bin_width_kda=1, ax=self.axes)
+        self.assertEqual(len(self.axes.patches), 0)
+
+    def test_overflowing_scaled_mass_is_rejected(self):
+        self.csv_path.write_text("masses_kDa\n1e308\n", encoding="utf-8")
+
+        with self.assertRaisesRegex(ValueError, "too large for the requested bin width"):
+            plot_mass_histogram(self.csv_path, bin_width_kda=0.01, ax=self.axes)
+
+    def test_edges_too_close_to_represent_are_rejected(self):
+        self.csv_path.write_text("masses_kDa\n1e16\n", encoding="utf-8")
+
+        with self.assertRaisesRegex(ValueError, "distinct finite edges"):
+            plot_mass_histogram(self.csv_path, bin_width_kda=1, ax=self.axes)
+
 
 if __name__ == "__main__":
     unittest.main()

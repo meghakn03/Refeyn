@@ -9,6 +9,10 @@ import matplotlib.pyplot as plt
 from matplotlib.axes import Axes
 
 
+# Matplotlib creates one bar per bin, so cap the work before allocating edges.
+MAX_HISTOGRAM_BINS = 10_000
+
+
 def _read_masses(csv_path: str | Path) -> list[float]:
     masses = []
     # I chose utf-8-sig because it also accepts exports with a UTF-8 byte-order mark.
@@ -55,11 +59,28 @@ def plot_mass_histogram(
 def _draw_mass_histogram(
     masses: list[float], bin_width_kda: float, ax: Axes | None
 ) -> Axes:
+    bin_width_kda = float(bin_width_kda)
     # I chose to align bins at zero because it keeps negative and non-negative
     # fitted masses in separate bins without removing either from the plot.
-    first = math.floor(min(masses) / bin_width_kda)
-    last = math.floor(max(masses) / bin_width_kda) + 1
+    scaled_min = min(masses) / bin_width_kda
+    scaled_max = max(masses) / bin_width_kda
+    if not math.isfinite(scaled_min) or not math.isfinite(scaled_max):
+        raise ValueError("Masses are too large for the requested bin width.")
+
+    first = math.floor(scaled_min)
+    last = math.floor(scaled_max) + 1
+    if last - first > MAX_HISTOGRAM_BINS:
+        raise ValueError(
+            f"The histogram would exceed {MAX_HISTOGRAM_BINS:,} bins. "
+            "Choose a larger bin width."
+        )
+
     edges = [index * bin_width_kda for index in range(first, last + 1)]
+    if not all(
+        math.isfinite(left) and math.isfinite(right) and left < right
+        for left, right in zip(edges, edges[1:])
+    ):
+        raise ValueError("The requested bin width cannot produce distinct finite edges.")
 
     if ax is None:
         _, ax = plt.subplots(figsize=(10, 5), layout="constrained")
