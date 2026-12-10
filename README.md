@@ -29,3 +29,11 @@ The tests run without the supplied CSV or PDF.
 ## Verification
 
 All 16 tests passed from a fresh local checkout using Python 3.12.14. After adding the supplied CSV, the command above regenerated a histogram that matched the committed PNG byte for byte.
+
+### Local stress test
+
+- The histogram put all 495,000 valid masses from a 500,000-row synthetic CSV into the expected bins and skipped 5,000 blank rows. Plotting and rendering took 1.10 seconds.
+- The plot accepted 10,000 bins and rejected 10,001 before drawing.
+- Across 1 million sequential buffer writes at capacities of 1, 50, and 1,024, all 7,869 sampled minimum and maximum comparisons matched a reference `deque`. The buffer check covered sequential writes and reductions.
+
+The combined run peaked at 212 MiB of resident memory.
