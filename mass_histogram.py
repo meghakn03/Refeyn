@@ -11,14 +11,18 @@ from matplotlib.axes import Axes
 
 def _read_masses(csv_path: str | Path) -> list[float]:
     masses = []
+    # I chose utf-8-sig because it also accepts exports with a UTF-8 byte-order mark.
     with open(csv_path, newline="", encoding="utf-8-sig") as source:
         reader = csv.DictReader(source)
         if "masses_kDa" not in (reader.fieldnames or []):
             raise ValueError("The CSV must contain a masses_kDa column.")
         for row in reader:
             raw_mass = (row["masses_kDa"] or "").strip()
+            # I chose to skip blanks because those rows contain no fitted mass.
             if not raw_mass:
                 continue
+            # I chose to report invalid values with a line number because silently
+            # skipping them could hide a problem in the export.
             try:
                 mass = float(raw_mass)
             except ValueError as error:
@@ -39,6 +43,8 @@ def plot_mass_histogram(
     ax: Axes | None = None,
 ) -> Axes:
     """Plot counts per mass bin and return the axes for saving or annotation."""
+    # I chose 25 kDa by default because 50 kDa bins obscure the dip between
+    # the two low-mass peaks in the supplied sample.
     if not math.isfinite(bin_width_kda) or bin_width_kda <= 0:
         raise ValueError("Bin width must be finite and positive.")
     return _draw_mass_histogram(_read_masses(csv_path), bin_width_kda, ax)
@@ -47,13 +53,16 @@ def plot_mass_histogram(
 def _draw_mass_histogram(
     masses: list[float], bin_width_kda: float, ax: Axes | None
 ) -> Axes:
-    # Align the edges to multiples of the bin width so zero is a bin boundary.
+    # I chose to align bins at zero because it keeps negative and non-negative
+    # fitted masses in separate bins without removing either from the plot.
     first = math.floor(min(masses) / bin_width_kda)
     last = math.floor(max(masses) / bin_width_kda) + 1
     edges = [index * bin_width_kda for index in range(first, last + 1)]
 
     if ax is None:
         _, ax = plt.subplots(figsize=(10, 5), layout="constrained")
+    # I chose counts because the number of measured events in each bin is
+    # useful when assessing sparse parts of the distribution.
     ax.hist(masses, bins=edges, color="#246a83", edgecolor="white")
     ax.set(
         title=f"Detected particle masses ({len(masses)} events)",
@@ -84,7 +93,8 @@ if __name__ == "__main__":
         )
         masses = _read_masses(args.csv_path)
         _draw_mass_histogram(masses, 25, overview)
-        # Plot the same bins and limit only the visible range.
+        # I chose to keep the same bins and count scale because the detail
+        # panel should show the same distribution over a narrower range.
         _draw_mass_histogram(masses, 25, detail)
         detail.set(title=f"Detail from {low:g} to {high:g} kDa", xlim=(low, high))
     else:
