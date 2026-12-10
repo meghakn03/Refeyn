@@ -25,3 +25,7 @@ python -m unittest -v
 ```
 
 The tests run without the supplied CSV or PDF.
+
+## Verification
+
+All 16 tests passed from a fresh local checkout using Python 3.12.14. After adding the supplied CSV, the command above regenerated a histogram that matched the committed PNG byte for byte.
